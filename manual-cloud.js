@@ -13,9 +13,40 @@ window.ForteManual=async function(subject,init){
   if(!sameAccount()||stopped)return;const now=stateAccessor();const merged=F.merge(F.clean(snapshot.state),F.clean(now),out.data,F.resolveConflict);const next=withName({...now,...merged});record={state:withName(next),base:out.data,revision:out.revision};try{F.putRecord(subject,record)}catch{status('Sin espacio local; exportá una copia');}
   if(!F.eq(F.clean(now),F.clean(next))){apply(next)}status(F.pending(record)?'Pendiente de sincronizar':'Guardado en servidor');
  }catch(e){status('Pendiente · '+(e.status===401?'sesión vencida':e.status===403?'acceso denegado':'reintentar'));}finally{running=false;if(changed){changed=false;if(F.pending(record))timer=setTimeout(sync,1200)}}}
- init(withName(record.state),persist,(get,update)=>{stateAccessor=get;apply=update;});
- const btn=document.createElement('button');btn.textContent='Sincronizar';btn.type='button';btn.onclick=sync;btn.style.cssText='font-size:.75rem;padding:4px 8px;min-height:32px';const statusEl=document.getElementById('saveStatus');statusEl?.after(btn);
- const feedback=document.createElement('details');feedback.style.cssText='padding:12px;background:var(--paper,#fff);border:1px solid var(--line,#ccc);margin:12px auto;max-width:800px;color:var(--ink,inherit)';feedback.innerHTML='<summary>Devoluciones del profesor</summary><div></div>';document.querySelector('main')?.prepend(feedback);if(!feedback.isConnected)document.getElementById('content')?.before(feedback);
+ // Shared reading preference, scoped to the signed-in account on this device.
+ const themeKey='forte-reading-theme-v1-'+account;
+ const readTheme=()=>{try{const value=localStorage.getItem(themeKey);return value==='dark'||value==='light'?value:null}catch{return null}};
+ const style=document.createElement('style');
+ style.textContent=`
+ @media screen {
+ .top #theme{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;min-width:44px;font-size:1.3rem;line-height:1;padding:6px}
+ body.dark .top{background:#132c26}
+ }
+ @media screen and (max-width:800px){
+ .top{flex-wrap:wrap;gap:6px}
+ .top .brand{flex:1 1 100px}
+ .top #menu{order:0}.top .brand{order:1}.top #theme{order:2}.top #home{order:3}
+ .top .save{order:4;display:block;flex:1 1 50%;max-width:none;white-space:normal}
+ .top .forte-sync-button{order:5;flex:none}
+ }
+ @media screen and (max-width:370px){.top{padding-left:8px;padding-right:8px}.top .brand{flex-basis:80px}.top #home{min-width:44px;padding:6px}}
+ `;
+ document.head.append(style);
+ let lastTheme=readTheme()||record.state.theme||'light';
+ init({...withName(record.state),theme:lastTheme},state=>{
+  if(state.theme!==lastTheme&&(state.theme==='light'||state.theme==='dark')){
+   lastTheme=state.theme;try{localStorage.setItem(themeKey,lastTheme)}catch{}
+  }
+  return persist(state);
+ },(get,update)=>{stateAccessor=get;apply=update;});
+ const themeButton=document.getElementById('theme');
+ if(themeButton){
+  const updateThemeButton=()=>{const dark=document.body.classList.contains('dark');themeButton.textContent=dark?'☀':'☾';themeButton.title=dark?'Activar modo claro':'Activar modo oscuro';themeButton.setAttribute('aria-label',themeButton.title);themeButton.setAttribute('aria-pressed',String(dark))};
+  new MutationObserver(updateThemeButton).observe(document.body,{attributes:true,attributeFilter:['class']});
+  updateThemeButton();
+ }
+ const btn=document.createElement('button');btn.textContent='Sincronizar';btn.type='button';btn.classList.add('forte-sync-button');btn.onclick=sync;btn.style.cssText='font-size:.75rem;padding:4px 8px;min-height:32px';const statusEl=document.getElementById('saveStatus');statusEl?.after(btn);
+ const feedback=document.createElement('details');feedback.style.cssText='padding:12px;background:var(--surface,#fff);border:1px solid var(--line,#ccc);margin:12px auto;max-width:800px;color:var(--ink,inherit)';feedback.innerHTML='<summary>Devoluciones del profesor</summary><div></div>';document.querySelector('main')?.prepend(feedback);if(!feedback.isConnected)document.getElementById('content')?.before(feedback);
  feedback.addEventListener('toggle',async()=>{if(!feedback.open)return;const box=feedback.querySelector('div');box.textContent='Consultando…';try{const [comments,grades]=await Promise.all([F.table('feedback','subject=eq.'+subject+'&student_id=eq.'+account),F.table('grades','subject=eq.'+subject+'&student_id=eq.'+account)]);box.replaceChildren();for(const x of comments){const p=document.createElement('p');p.textContent=x.activity+': '+x.comment;box.append(p)}if(grades[0]){const p=document.createElement('p');p.textContent='Estado: '+({pending:'Pendiente',continue:'Continúa intensificando',accredited:'Acreditada'}[grades[0].status])+(grades[0].grade?' · Nota: '+grades[0].grade:'')+' · '+grades[0].notes;box.append(p)}if(!box.childNodes.length)box.textContent='Sin devoluciones todavía.'}catch{box.textContent='No se pudieron consultar las devoluciones. Volvé a intentar con conexión.'}});
  addEventListener('online',sync);addEventListener('storage',e=>{if(!sameAccount()){stopped=true;location.replace('index.html')}});setInterval(sync,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});sync();
 };
