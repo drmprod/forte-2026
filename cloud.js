@@ -1,7 +1,7 @@
 /* FORTE: Auth + API, no private key in browser. */
 window.Forte=(()=>{
  const url='https://jxvnmnapwrhkcymfhwdy.supabase.co', apiKey='sb_publishable_wf024Eog-FVPBtM6Iafb0w__LkL68w-', storageKey='forte-cloud-session-v2';
- const subjects={cn1:'Ciencias Naturales 1.º',bio2:'Biología 2.º',fq3:'Fisicoquímica 3.º',bio3:'Biología 3.º',fis4:'Introducción a la Física 4.º',bio4:'Biología 4.º'};
+ const subjects={cn1:'Ciencias Naturales 1.º',bio2:'Biología 2.º',fq2:'Fisicoquímica 2.º',fq3:'Fisicoquímica 3.º',bio3:'Biología 3.º',fis4:'Introducción a la Física 4.º',bio4:'Biología 4.º',sal4:'Salud y Adolescencia 4.º'};
  const norm=s=>String(s).trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toLowerCase();
  const read=(key,fallback=null)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
  const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
