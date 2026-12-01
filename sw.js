@@ -1,4 +1,4 @@
-const CACHE='forte-2026-pwa-v4';
+const CACHE='forte-2026-pwa-v5';
 const FILES=['./','index.html','cn1.html','bio2.html','fq2.html','fq3.html','bio3.html','fis4.html','bio4.html','sal4.html','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','register.js','cloud.js','manual-cloud.js','app.css','portal.js','teacher.html','teacher.js'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(FILES.map(file=>new Request(file,{cache:'reload'})));await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('forte-2026-pwa-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));

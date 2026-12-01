@@ -4,15 +4,15 @@ window.ForteManual=async function(subject,init){
  const account=s.user.id; let record=F.getRecord(subject), running=false,timer,stopped=false,changed=false;let stateAccessor,apply;
  const status=t=>{const el=document.getElementById('saveStatus');if(el)el.textContent=t};
  const sameAccount=()=>F.uid()===account;
- const withName=state=>({...state,fields:{...state.fields,name:s.profile.first_name+' '+s.profile.last_name},photos:{...state.photos}});
+ const withName=state=>{const profile=F.session()?.profile||s.profile;return {...state,fields:{...state.fields,name:profile.first_name+' '+profile.last_name},photos:{...state.photos}}};
  try{if(navigator.onLine){await F.refreshProfile();if(!F.session().assigned.includes(subject)){location.replace('index.html');return;}const remote=await F.serverRecord(subject);record={state:{...record.state,...F.merge(F.clean(record.base),F.clean(record.state),remote.data,F.resolveConflict)},base:remote.data,revision:remote.revision};F.putRecord(subject,record);}}catch(e){if(e.status===401||e.status===403){alert('No se pudo verificar la sesión. Volvé a ingresar.');location.replace('index.html');return;}console.warn('Inicio sin sincronización',e);}
  if(!F.session()?.assigned?.includes(subject)){location.replace('index.html');return;}
  function persist(state){if(stopped||!sameAccount())return false;const next={...record,state:withName(state)};if(!F.eq(F.clean(record.state),F.clean(next.state)))changed=true;record=next;let ok=true;try{F.putRecord(subject,record);status(F.pending(record)?(navigator.onLine?'Pendiente de sincronizar':'Sin conexión · guardado local'):'Sin cambios pendientes');}catch{ok=false;status('Sin espacio local; exportá una copia');}clearTimeout(timer);if(navigator.onLine&&F.pending(record))timer=setTimeout(sync,900);return ok;}
- async function sync(){if(running||stopped||!sameAccount()||!navigator.onLine||!stateAccessor)return;running=true;changed=false;try{const snapshot=structuredClone(record);status('Sincronizando…');let out;
+ async function sync(){if(running||stopped||!sameAccount()||!navigator.onLine||!stateAccessor)return;running=true;changed=false;try{status('Sincronizando…');const current=await F.refreshProfile();if(!sameAccount()||stopped)return;if(!current.assigned.includes(subject)){const e=Error('Acceso denegado');e.status=403;throw e;}const snapshot=structuredClone(record);let out;
   if(F.pending(snapshot))out=await F.saveRemote(subject,snapshot);else out=await F.serverRecord(subject);
   if(!sameAccount()||stopped)return;const now=stateAccessor();const merged=F.merge(F.clean(snapshot.state),F.clean(now),out.data,F.resolveConflict);const next=withName({...now,...merged});record={state:withName(next),base:out.data,revision:out.revision};try{F.putRecord(subject,record)}catch{status('Sin espacio local; exportá una copia');}
   if(!F.eq(F.clean(now),F.clean(next))){apply(next)}status(F.pending(record)?'Pendiente de sincronizar':'Guardado en servidor');
- }catch(e){status('Pendiente · '+(e.status===401?'sesión vencida':e.status===403?'acceso denegado':'reintentar'));}finally{running=false;if(changed){changed=false;if(F.pending(record))timer=setTimeout(sync,1200)}}}
+ }catch(e){if(e.status===403){status('Acceso bloqueado · cambios locales');return;}status('Pendiente · '+(e.status===401?'sesión vencida':e.status===403?'acceso denegado':'reintentar'));}finally{running=false;if(changed){changed=false;if(F.pending(record))timer=setTimeout(sync,1200)}}}
  // Shared reading preference, scoped to the signed-in account on this device.
  const themeKey='forte-reading-theme-v1-'+account;
  const readTheme=()=>{try{const value=localStorage.getItem(themeKey);return value==='dark'||value==='light'?value:null}catch{return null}};
